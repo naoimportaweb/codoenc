@@ -11,7 +11,7 @@ from PySide6.QtCore import (QByteArray, QFile, QFileInfo, QSettings, QSaveFile, 
 from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMdiArea, QMessageBox, QTextEdit)
 
-import PySide6.QtExampleIcons  # noqa: F401
+#import PySide6.QtExampleIcons  # noqa: F401
 
 from view.mdiworkspace import MdiWorkspace;
 from view.dialog_open import DialogOpen;
