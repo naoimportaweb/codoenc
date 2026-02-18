@@ -26,6 +26,8 @@ pip3 install requests
 pip3 install PySide6
 pip3 install pycryptodome
 pip3 install colorama
+pip3 install dropbox
+
 
 chmod +xr /opt/codoencrypt/app
 chmod +xr /opt/codoencrypt/app/gui

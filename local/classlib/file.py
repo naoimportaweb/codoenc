@@ -2,6 +2,9 @@ import uuid, sys, os, json, subprocess, requests;
 import pwd, shutil, traceback,random, json
 import grp
 
+import urllib3
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 sys.path.append( os.environ["ROOT"] );
 sys.path.append( os.path.dirname(os.environ["ROOT"]) );
 
