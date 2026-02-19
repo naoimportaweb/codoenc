@@ -43,7 +43,6 @@ class ConnectHttp(ConnectGeneric):
             traceback.print_exc();
             if r != None:
                 print(r.text);
-            raise;
         return False;
 
     def fromjson(self, js):
@@ -54,16 +53,19 @@ class ConnectHttp(ConnectGeneric):
 
     def download(self, file, part, volume):
         if self.start():
-            r = requests.get(part["server"]["url"] + "uploads/" + file.id + "/" + part["path"], stream=True, verify=False, headers=self.headers);
-            if r.status_code != 200:
-                print("Falha de download.", str(r.status_code) + ":", part["server"]["url"] + "uploads/" + part["path"]);
-                return None;
-            local_filename = volume + "/" + str(uuid.uuid4());
-            with open(local_filename, 'wb') as f:
-                for chunk in r.iter_content(chunk_size=1024): 
-                    if chunk:
-                        f.write(chunk)
-            return local_filename
+            try:
+                r = requests.get(part["server"]["url"] + "uploads/" + file.id + "/" + part["path"], stream=True, verify=False, headers=self.headers);
+                if r.status_code != 200:
+                    print("Falha de download.", str(r.status_code) + ":", part["server"]["url"] + "uploads/" + part["path"]);
+                    return None;
+                local_filename = volume + "/" + str(uuid.uuid4());
+                with open(local_filename, 'wb') as f:
+                    for chunk in r.iter_content(chunk_size=1024): 
+                        if chunk:
+                            f.write(chunk)
+                return local_filename
+            except:
+                traceback.print_exc();
         return None;
 
     def upload(self, file, path):

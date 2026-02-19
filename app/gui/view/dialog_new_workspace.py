@@ -73,8 +73,29 @@ class DialogNewWorkspace(QDialog):
         
 
     def btn_open_click(self):
+        if self.txt_port.text().strip() == "":
+            QMessageBox.warning(self, 'Warning', 'Informe uma porta para conexão.');
+            return;
+        if self.txt_path.text().strip() == "":
+            QMessageBox.warning(self, 'Warning', 'Informe o path de um diretório.');
+            return;
+        if self.txt_name.text().strip() == "":
+            QMessageBox.warning(self, 'Warning', 'Informe o nome do projeto.');
+            return;
+        if self.txt_number.text().strip() == "":
+            QMessageBox.warning(self, 'Warning', 'Informe um número muito grande, procure ser aleatório.');
+            return;
+        if self.txt_key.text().strip() == "":
+            QMessageBox.warning(self, 'Warning', 'Informe a chave de criptografia.');
+            return;
+        if not os.path.exists(self.txt_path.text().strip()):
+            QMessageBox.warning(self, 'Warning', 'O arquivo informado não existe.');
+            return;
         self.routine = Routine.createworkspace(self.txt_port.text(), self.txt_number.text(), self.txt_name.text(), self.txt_path.text(), "", "", self.txt_pass.text());
-        self.close();
+        if self.routine != None:
+            self.close();
+            return;
+        QMessageBox.warning(self, 'Warning', 'O projeto não pode ser aberto com os dados informados.');
 
     def btn_search_click(self):
         dirname = QFileDialog.getExistingDirectory(self, "Please pick a directory...", self.txt_path.text());

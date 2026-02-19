@@ -72,13 +72,13 @@ class WorkspaceService:
         data["password"] = data["password"] + hashlib.md5(data["password"].encode()).hexdigest();
         if os.path.exists( data["path"]):
             w = Workspace.fromjson(data["path"], data["password"][:32], volume);
-            # Testando se já está aberto!!!!
-            buffer = db.get( "workspace", w.id );
-            if buffer == None:
-                db.append( "workspace", w.id, w, replace=True );
-                return w.tojson();
-            else:
-                return buffer.tojson();
+            if w != None:
+                buffer = db.get( "workspace", w.id );
+                if buffer == None:
+                    db.append( "workspace", w.id, w, replace=True );
+                    return w.tojson();
+                else:
+                    return buffer.tojson();
         return {};
 
     def saveworkspace(self, data, db, volume, connection, address ):

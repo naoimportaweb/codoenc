@@ -148,10 +148,12 @@ class Routine:
         socket = LocalConnect(port=port);
         socket.open();
         retorno = socket.send("services.workspace", "Workspace", "openworkspace", {"path" : buffer.workspace_path, "password" : buffer.password });
-        retorno = retorno["return"];
-        buffer.id = retorno["id"];
-        buffer.workspace = Workspace.fromjson( retorno );
-        return buffer
+        if retorno["status"] == True and retorno["return"].get("id") != None : #Retorno:  {'status': True, 'return': {}}
+            retorno = retorno["return"];
+            buffer.id = retorno["id"];
+            buffer.workspace = Workspace.fromjson( retorno );
+            return buffer
+        return None;
 
     def saveworkspace(self):
         socket = LocalConnect(port=self.port);
