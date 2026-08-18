@@ -140,7 +140,7 @@ class Routine:
     
     @staticmethod
     def openworkspace(port, workspace_path, password):
-        workspace_path = workspace_path.replace("~/", "/home/" + os.environ["USER"] + "/" );
+        workspace_path = os.path.expanduser(workspace_path);
         if not os.path.exists(workspace_path):
             print("O caminho não existe: ", workspace_path);
             return;

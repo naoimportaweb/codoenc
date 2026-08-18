@@ -1,9 +1,6 @@
 import uuid, sys, os, json, subprocess, requests;
-import pwd, shutil, traceback,random, json
+import pwd, shutil, traceback, random, secrets
 import grp
-
-import urllib3
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 sys.path.append( os.environ["ROOT"] );
 sys.path.append( os.path.dirname(os.environ["ROOT"]) );
@@ -17,7 +14,7 @@ def gerarkey(tamanho):
     caracters = "abcdefghijklmnopqrstuvxzABCDEFGHIJKLMNOPQRSTUVXZ1234567890*!@#$%&()-_+?><,.|=";
     saida = "";
     for i in range(tamanho):
-        saida += caracters[ random.randint(0, len(caracters) - 1) ];
+        saida += secrets.choice(caracters);
     return saida;
 
 MAX_PART_SIZE = 2097152; #TODO: parametrizar em um arquivo de configuraçao
@@ -30,20 +27,21 @@ class File(Base):
         self.removed = False;
         self.datetime = None;
         self.local = local;
-        self.name = None; # path[path.rfind("/") + 1:]
+        self.name = None;
         self.versions = [];
         self.relative_path = None;
         if id != None:
             self.id = id;
-        self.setPath( path ); 
-    
+        self.setPath( path );
+
     def getDir(self):
         return self.getPath()[:self.getPath().rfind("/")];
-        
+
     def getPath(self):
         return self.local.getAbsPath() + self.relative_path;
 
     def repath(self, newname):
+        newname = FileHelp.validate_relative(newname);
         newfullpath = os.path.join( self.local.getAbsPath() , newname);
         if os.path.exists( self.getPath() ):
             shutil.move(self.getPath(), newfullpath);
@@ -55,12 +53,9 @@ class File(Base):
         return self.tojson();
 
     def setPath(self, path):
-        if path[0] == "/":
-            path = path[1:];
+        path = FileHelp.validate_relative(path);
         self.name = path;
-        self.relative_path =  path; # No passado tinha a ideia de fazer um 
-                                    # endereço relativo. vou tirar isso em versao
-                                    # futura
+        self.relative_path =  path;
 
     def __upload_generic__(self, path, server):
         return server.upload(self, path);
@@ -70,7 +65,7 @@ class File(Base):
         if server == None: # tentar reaproveitar inicializaçao de serviço externo
             server = ConnectUtils.fromjson( part["server"] );
         return server.download(self, part, volume);
-    
+
     def download(self, version, volume):
         parts = [];
         for part in version.parts:
@@ -87,6 +82,7 @@ class File(Base):
                 if part_buffer["cksum"] == cksum:
                     return part_buffer;
         return None;
+
     def upload(self, paths, cksums, servers):
         try:
             v = Version();
@@ -109,9 +105,10 @@ class File(Base):
         except:
             traceback.print_exc();
         return None;
-    
+
     def chown(self, path):
-        os.system('chown -R '+  os.environ["SUDO_USER"] +':'+ os.environ["SUDO_USER"] +' "' + path + '"')
+        user = FileHelp.home_user();
+        subprocess.run( ["chown", "-R", user + ":" + user, path], check=False );
         return;
 
     def appendversion(self, version):
@@ -123,6 +120,8 @@ class File(Base):
         try:
             if os.path.islink( self.getPath() ):
                 os.unlink( self.getPath() );
+            elif os.path.exists( self.getPath() ):
+                os.remove( self.getPath() );
             lista_pedacos_arquivo_nao_criptografados = [];
             last_version = self.versions[-1];
             returns_download = self.download(last_version, volume);
@@ -130,7 +129,7 @@ class File(Base):
                 for parte_criptografada in returns_download:
                     name_fake = str( uuid.uuid4() );
                     path_fake = volume + "/" + name_fake;
-                    FileHelp.decrypt_file( self.key.encode(), self.iv.encode(), parte_criptografada, path_fake);
+                    FileHelp.decrypt_file( self.key, parte_criptografada, path_fake);
                     lista_pedacos_arquivo_nao_criptografados.append(path_fake);
                     file_remove.append( parte_criptografada );
                     file_remove.append( path_fake );
@@ -140,8 +139,6 @@ class File(Base):
                     FileHelp.joinfile(lista_pedacos_arquivo_nao_criptografados, path_fake_descriptografado);
                 else:
                     shutil.copy2(lista_pedacos_arquivo_nao_criptografados[0], path_fake_descriptografado );
-                if os.path.exists(self.getPath()):
-                    os.unlink(self.getPath());
                 if not os.path.exists(path_fake_descriptografado):
                     raise Exception("O path " + path_fake_descriptografado + " não existe.");
                 if not os.path.exists( self.getDir() ):
@@ -166,6 +163,10 @@ class File(Base):
         file_remove = [];
         try:
             path_to_upload = self.getPath();
+            if os.path.islink(path_to_upload):
+                realpath = os.path.realpath(path_to_upload);
+                if not (realpath == volume or realpath.startswith(volume.rstrip("/") + "/")):
+                    raise Exception("Arquivo vinculado fora do volume, recusado: " + realpath);
             tamanho_pedacos = MAX_PART_SIZE;
             if os.stat( path_to_upload ).st_size <= tamanho_pedacos:  # arquivo pequeno, entáo vamos dividir somente pela metad
                 tamanho_pedacos = int( tamanho_pedacos / 2 );
@@ -178,7 +179,7 @@ class File(Base):
                     raise Exception("Arquivo não existe.");
                 name_fake = str( uuid.uuid4() );
                 path_fake = volume + "/" + name_fake;
-                FileHelp.encrypt_file( self.key.encode(), self.iv.encode(), parts[i], path_fake);
+                FileHelp.encrypt_file( self.key, parts[i], path_fake);
                 cksums.append( FileHelp.cksum( parts[i] ) );
                 file_remove.append(parts[i]); # será removido.
                 file_remove.append(path_fake); # será removido.
@@ -186,8 +187,7 @@ class File(Base):
 
             return_upload = self.upload(parts, cksums, servers);
             if return_upload != None:
-                #TODO: SE FFOR UM LINK SELF.GETPATH(), ENTÃO COPIAR PARA VOLUME E FAZER UM LINK.
-                self.appendversion( return_upload ); 
+                self.appendversion( return_upload );
                 self.cksum = self.__cksum__();
                 self.datetime = datetime.now(timezone.utc).isoformat();
                 path_fake = volume + "/" + str( uuid.uuid4() );
@@ -206,7 +206,7 @@ class File(Base):
                 if os.path.exists(file):
                     os.unlink(file);
         return False;
-        
+
     def isdirt(self):
         if not os.path.exists( self.getPath() ): # se existir o link ma nao exisitir o arquivo o linux retorna que náo existe, tem que exisitir os 2
             return False;
@@ -214,28 +214,27 @@ class File(Base):
 
     def __cksum__(self):
         return FileHelp.cksum( self.getPath() );
-    
+
     def tojson(self):
         buffer = {"id" : self.id, "name" : self.name, "datetime" : self.datetime, "key" : self.key, "iv" : self.iv, "cksum" : self.cksum, "path" : self.relative_path, "removed" : self.removed, "versions" : []};
         for item in self.versions:
             buffer["versions"].append( item.tojson() );
         return buffer;
-    
+
     @staticmethod
     def new(path, local):
         f = File(path, local);
-        #f.cksum = f.__cksum__();
         return f;
 
 class Version:
     def __init__(self):
         self.parts = [];
         self.datetime = datetime.now(timezone.utc).isoformat()
-    
+
     def appendpart(self, path, cksum, server):
         if path.rfind("/") > 0:
             path = path[path.rfind("/") + 1:];
         self.parts.append( {"path" : path, "cksum" : cksum , "server" : server} );
-    
+
     def tojson(self):
-        return { "parts" : self.parts, "datetime" : self.datetime }; 
+        return { "parts" : self.parts, "datetime" : self.datetime };

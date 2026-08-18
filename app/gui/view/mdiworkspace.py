@@ -176,7 +176,10 @@ class MdiWorkspace(QWidget):
             return;
         item = self.__item__(a);
         chave = '/'.join( item ).replace("//", "/");
-        index = self.abertos.index( chave );
+        try:
+            index = self.abertos.index( chave );
+        except ValueError:
+            return;
         if index >= 0:
             self.abertos.pop( index );
     

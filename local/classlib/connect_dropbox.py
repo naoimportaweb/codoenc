@@ -29,7 +29,7 @@ class ConnectDropbox(ConnectGeneric):
     def download(self, file, part, volume):
         try:
             local_filename = volume + "/" + str(uuid.uuid4());
-            self.dbx.files_download_to_file(local_filename, "/" + file.id + "/" + part["path"] );
+            self.dbx.files_download_to_file(local_filename, "/" + file.id + "/" + os.path.basename(part["path"]) );
             return local_filename;
         except:
             traceback.print_exc();

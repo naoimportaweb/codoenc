@@ -12,8 +12,6 @@ from api.filehelp import FileHelp;
 from classlib.config import Config;
 from classlib.connect_utils import ConnectUtils;
 
-#import urllib3
-#urllib3.disable_warnings()
 import certifi
 
 class Workspace(Base):
@@ -22,7 +20,7 @@ class Workspace(Base):
         self.id = str(Workspace.tick());
         if id != None:
             self.id = id;
-        self.locals = [];    
+        self.locals = [];
         self.servers = [];
         self.ignore = "";
         self.path_file = path_file;
@@ -42,13 +40,13 @@ class Workspace(Base):
     def appendserver(self, server_js):
         for server in self.servers:
             if server.id == server_js["id"]:
-                return server; # já existe 
+                return server; # já existe
         server = ConnectUtils.fromjson(server_js);
         if server.test():
             self.servers.append( server );
             return server;
         return None;
-    
+
     def removeserverbyid(self, id):
         for i in range(len(self.servers)):
             if self.servers[i].id == id:
@@ -68,14 +66,11 @@ class Workspace(Base):
                 if file.id == id:
                     return file;
         return None;
-    
+
     @staticmethod
     def tick():
-        midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0);
-        now = datetime.now();
-        delta = now - midnight;
-        return delta.seconds;
-    
+        return int(datetime.now().timestamp() * 1000);
+
     def close(self):
         try:
             for local in self.locals:
@@ -84,7 +79,7 @@ class Workspace(Base):
         except:
             traceback.print_exc();
         return False;
-    
+
     def removefile(self, pos):
         pos = pos.strip().split(".");
         return self.locals[int(pos[0])].removefile(int(pos[1]));
@@ -100,11 +95,11 @@ class Workspace(Base):
             if local.clearlocal() == False:
                 return False;
         return True;
-    
+
     def appendlocal(self, path):
         for local in self.locals:
             if local.path == path:
-                return local; 
+                return local;
         l = Local(path, self);
         self.locals.append(l);
         return l;
@@ -114,7 +109,7 @@ class Workspace(Base):
             if local.importlocal( volume ) == False:
                 return False;
         return True;
-    
+
     def exportworkspace(self, volume):
         for local in self.locals:
             if os.path.exists( local.getAbsPath() ):
@@ -124,7 +119,7 @@ class Workspace(Base):
 
     def backup(self, password, volume):
         return {"status" : self.__save__(password, volume, self.path_backup) };
-    
+
     def save(self, password, volume):
         retorno = self.__save__(password, volume, self.path_file );
         if retorno:
@@ -132,57 +127,63 @@ class Workspace(Base):
                 os.unlink( self.path_backup );
             if self.pos_save.strip() != "":
                 path_script = volume + "/" + str(uuid.uuid4());
+                script = self.pos_save.replace("~/", os.path.join(FileHelp.home_dir(), "") );
                 with open(path_script, 'w') as s:
-                    s.write( self.pos_save.replace("~/", os.path.join("/home", os.environ["SUDO_USER"] + "/") ) );
-                os.system( "sudo -u "+ os.environ["SUDO_USER"] + " /bin/bash " +  path_script );
+                    s.write( script );
+                os.chmod(path_script, 0o700);
+                user = FileHelp.home_user();
+                subprocess.run( ["sudo", "-u", user, "/bin/bash", path_script], check=False );
+                os.unlink(path_script);
             if self.remote_backup != None:
                 path_backup_buffer = os.path.join(volume, datetime.now().isoformat().replace(":", "-").replace(".", "-"));
                 shutil.copy2( self.path_file , path_backup_buffer);
-                #self.remote_backup.upload( self, path_backup_buffer );
                 t = threading.Thread(target=self.remote_backup.upload, args=(self, path_backup_buffer, ));
                 t.start();
         return {"status" :  retorno};
 
     def __save__(self, password, volume, final_file_name):
+        from api.aescipher import save_workspace;
         path_fake = volume + "/" + str(uuid.uuid4());
         with open( path_fake, "w") as f:
             f.write( json.dumps( self.tojson() ) );
-        FileHelp.encrypt_file( password.encode(), hashlib.md5(password.encode()).hexdigest()[:16].encode(), path_fake, final_file_name);
-        return os.path.exists( final_file_name ); # };
+        try:
+            with open(path_fake, "rb") as f:
+                data = f.read();
+            save_workspace( password, final_file_name, data );
+            return os.path.exists( final_file_name );
+        finally:
+            if os.path.exists(path_fake):
+                os.unlink(path_fake);
 
     def tojson(self):
         buffer = {"id" : self.id, "locals" : [], "servers" : [], "ignore" : self.ignore, "pos_save" : self.pos_save, "remote_backup" : None };
-        
+
         if self.remote_backup != None:
             buffer["remote_backup"] = self.remote_backup.tojson();
-        
+
         for server in self.servers:
             buffer["servers"].append( server.tojson() );
-        
+
         for local in self.locals:
             buffer["locals"].append( local.tojson() );
         return buffer;
-    
+
     def tolabel(self):
         locals_str = "";
         for local in self.locals:
             locals_str += "\t|------>" + local.path + " ["+ str( len(local.files) ) +"]" + "\n";
         return self.id +"\t" + self.path_file + "\n" + locals_str;
 
-    def testeworkspace(self):
-        with open("/tmp/teste.json", "w") as f:
-            f.write( json.dumps( self.tojson() ) );
-
     @staticmethod
     def fromjson(path_file, password, volume):
+        from api.aescipher import load_workspace;
         if not os.path.exists( path_file ):
             return {"status" : False};
         path_fake = volume + "/" + str(uuid.uuid4());
         try:
-            FileHelp.decrypt_file( password.encode(), hashlib.md5(password.encode()).hexdigest()[:16].encode(), path_file, path_fake);
+            data = load_workspace( password, path_file );
+            js = json.loads( data );
             buffer = Workspace(path_file, password);
-            js = json.loads( open(path_fake, 'r').read() );
-            
             buffer.id = js['id'];
             if js.get("ignore") != None:
                 buffer.ignore = js["ignore"];
@@ -222,6 +223,7 @@ class Workspace(Base):
         except Exception as e:
             traceback.print_exc();
             print(str(e));
-            return None; 
+            return None;
         finally:
-            os.unlink(path_fake);
+            if os.path.exists(path_fake):
+                os.unlink(path_fake);

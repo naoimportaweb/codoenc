@@ -1,6 +1,6 @@
 {
-    "ip_restriction" : "127.0.0.1",
-    "token" : "1111111111111111",
-    "size" : 15,
-    "port" : 50001
+    "ip_restriction": "127.0.0.1",
+    "token": "",
+    "size": 15,
+    "port": 50001
 }

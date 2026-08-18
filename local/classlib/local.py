@@ -17,46 +17,51 @@ class Local(Base):
         if id != None:
             self.id = id;
         self.setPath(path);
-    
+
     def filesjson(self):
         retorno = [];
         for file in self.files:
             retorno.append( file.tojson() );
         return retorno;
-    
+
     def close(self):
         for file in self.files:
-            if os.path.exists(file.getPath()):
-                if os.path.islink( file.getPath() ):
-                    os.remove(os.path.realpath( file.getPath() ));
-                    os.remove(file.getPath());
-        os.remove( self.getAbsPath() );
-        #shutil.rmtree( self.getAbsPath() );
+            if os.path.islink( file.getPath() ):
+                os.unlink( file.getPath() );
+        if os.path.isdir( self.getAbsPath() ):
+            try:
+                os.rmdir( self.getAbsPath() );
+            except OSError:
+                pass
 
     def removefileByid(self, id):
         for i in range(len(self.files)):
             file = self.files[i];
             if file.id == id:
-                self.files.removed = True;
-                if os.path.exists( file.getPath() ):
-                    if os.path.islink(file.getPath()):
-                        os.remove( os.path.realpath( file.getPath() ) );
+                file.removed = True;
+                if os.path.islink( file.getPath() ):
+                    os.unlink( file.getPath() );
+                elif os.path.isfile( file.getPath() ):
                     os.remove( file.getPath() );
                 return True;
         return False;
-    
+
     def removefile(self, pos):
         del self.files[pos];
         return True;
 
     def setPath(self, path):
+        if ".." in path.split("/"):
+            raise ValueError("Caminho inválido: " + path);
         path = FileHelp.uniformpath(path);
-        if path[-1] != "/":
+        if not os.path.isabs(path):
+            raise ValueError("O caminho deve ser absoluto: " + path);
+        if not path.endswith("/"):
             path = path + "/";
         self.path = path;
-    
+
     def getAbsPath(self):
-        return self.path.replace("~/", "/home/" + os.environ["SUDO_USER"] + "/");
+        return self.path;
 
     def tojson(self):
         buffer = {"id" : self.id, "path" : self.path, "files" : []};
@@ -64,10 +69,15 @@ class Local(Base):
             buffer["files"].append(file.tojson());
         return buffer;
 
-    def getfilesforexport(self):
+    def __in_volume__(self, realpath, volume):
+        if volume == None:
+            return False;
+        return realpath == volume or realpath.startswith(volume.rstrip("/") + "/");
+
+    def getfilesforexport(self, volume=None):
         files_local = [];
         return_export = [];
-        self.__tree__(self.path, files_local);
+        self.__tree__(self.path, files_local, volume);
         for file in files_local: # será uma string com path complet /a/b/c.jpg
             file = FileHelp.uniformpath( file );
             buffer = next((x for x in self.files if FileHelp.comparepath( x.getPath(), file) ), None);
@@ -77,7 +87,7 @@ class Local(Base):
                 if buffer.isdirt():
                     return_export.append(buffer);
         return return_export;
-    
+
     def clearlocal(self):
         lista = self.getfilesforexport();
         if len(lista) > 0:
@@ -89,15 +99,15 @@ class Local(Base):
         return True;
 
     def exportlocal(self, volume, servers):
-        lista = self.getfilesforexport();
+        lista = self.getfilesforexport(volume);
         for file in lista:
             if not file.exportfile(volume, servers):
                 return False;
         return True;
-    
+
     def __importlocal_thread__(self, file, volume):
         file.importfile(volume);
-    
+
     def importlocal(self, volume):
         contador = 0;
 
@@ -114,7 +124,6 @@ class Local(Base):
             finally:
                 contador = contador - 1;
 
-
     def appendfile(self, path):
         for file in self.files:
             if FileHelp.comparepath(path, file.getPath()):
@@ -125,18 +134,17 @@ class Local(Base):
 
     def filesearch(self, local, path):
         return next((x for x in local.files if x.getPath() == path), None);
-    
-    def __tree__(self, path, lista):
+
+    def __tree__(self, path, lista, volume=None):
         buffers =  os.listdir( path );
         for buffer in buffers:
             path_file = path + "/" + buffer;
             if os.path.islink(path_file):
                 reallinkpath = os.path.realpath(path_file);
-                if os.path.isfile(reallinkpath):
+                if os.path.isfile(reallinkpath) and self.__in_volume__(reallinkpath, volume):
                     lista.append( path_file );
                 continue;
-                #return; # evitar entrar em loop de link para diretórios......
             if os.path.isfile(path_file):
                 lista.append( path_file );
             if os.path.isdir(path_file):
-                self.__tree__( path_file, lista );
+                self.__tree__( path_file, lista, volume );

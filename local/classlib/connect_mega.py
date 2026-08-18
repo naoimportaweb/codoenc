@@ -44,8 +44,8 @@ class ConnectMega(ConnectGeneric):
             if self.start():
                 filename = str(uuid.uuid4());
                 local_filename = volume + "/" + filename;
-                file = self.m.find( file.id + '/' + part["path"])
-                self.m.download(file, volume, filename);
+                remote = self.m.find( file.id + '/' + os.path.basename(part["path"]))
+                self.m.download(remote, volume, filename);
                 return local_filename;
         except:
             traceback.print_exc();
@@ -55,11 +55,11 @@ class ConnectMega(ConnectGeneric):
     def upload(self, file, path):
         try:
             if self.start():
-                file_remote = file.id + "/" + path[path.rfind("/") + 1:]
+                file_remote = file.id + "/" + os.path.basename(path)
                 folder = self.__criar_diretorio__( file.id );
                 if folder == None:
                     raise Exception("Não foi possível criar diretório no mega upload.");
-                file = self.m.upload(path, folder[0])
+                self.m.upload(path, folder[0])
                 return True;
         except:
             traceback.print_exc();
