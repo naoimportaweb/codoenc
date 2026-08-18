@@ -5,10 +5,8 @@ sys.path.append( os.path.dirname(os.environ["ROOT"]) );
 
 from classlib.connect_generic import ConnectGeneric;
 from classlib.connect_http import ConnectHttp;
-#from classlib.connect_dropbox import ConnectDropbox;
 from classlib.connect_disk import ConnectDisk;
 from classlib.connect_ftp import ConnectFtp;
-from classlib.connect_mega import ConnectMega;
 
 class ConnectUtils():
     @staticmethod
@@ -17,10 +15,6 @@ class ConnectUtils():
             obj = ConnectHttp();
             if obj.fromjson(js):
                 return obj;
-        #elif js["type"] == "dropbox":
-        #    obj = ConnectDropbox();
-        #    if obj.fromjson(js):
-        #        return obj;
         elif js["type"] == "disk":
             obj = ConnectDisk();
             if obj.fromjson(js):
@@ -30,9 +24,19 @@ class ConnectUtils():
             if obj.fromjson(js):
                 return obj;
         elif js["type"] == "mega":
-            obj = ConnectMega();
-            if obj.fromjson(js):
-                return obj;
+            try:
+                from classlib.connect_mega import ConnectMega;
+                obj = ConnectMega();
+                if obj.fromjson(js):
+                    return obj;
+            except Exception as e:
+                print("Módulo mega indisponível:", e);
+        elif js["type"] == "dropbox":
+            try:
+                from classlib.connect_dropbox import ConnectDropbox;
+                obj = ConnectDropbox();
+                if obj.fromjson(js):
+                    return obj;
+            except Exception as e:
+                print("Módulo dropbox indisponível:", e);
         return None;
-
-

@@ -85,9 +85,6 @@ class DialogNewWorkspace(QDialog):
         if self.txt_number.text().strip() == "":
             QMessageBox.warning(self, 'Warning', 'Informe um número muito grande, procure ser aleatório.');
             return;
-        if self.txt_key.text().strip() == "":
-            QMessageBox.warning(self, 'Warning', 'Informe a chave de criptografia.');
-            return;
         if not os.path.exists(self.txt_path.text().strip()):
             QMessageBox.warning(self, 'Warning', 'O arquivo informado não existe.');
             return;

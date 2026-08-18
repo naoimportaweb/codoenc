@@ -1,3 +1,4 @@
 {
-    "token" : "123456"
+    "token" : "",
+    "max_upload_mb" : 1024
 }

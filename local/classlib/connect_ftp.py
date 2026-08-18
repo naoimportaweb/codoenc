@@ -27,9 +27,6 @@ class ConnectFtp(ConnectGeneric):
     def test(self):
         return True;
 
-    def toString():
-        return "FTP: " + self.host;
-
     def tojson(self):
         return {"id" : self.id, "type" : "ftp", "password" : self.password, "username" : self.username, "host" : self.host, "directory" : self.directory};
 
@@ -44,19 +41,12 @@ class ConnectFtp(ConnectGeneric):
 
     def download(self, file, part, volume):
         try:
-            #TODO:  TIVE QUE CRIAR UM NOVO FTP OBJECT POIS QUANDO SE UTILIZA
-            # MULTI-THREADING PARA FAZER DOWNLOAD O COMPONENTE CAGA NOS PATHS /CAMINHOS/
-            # TENHO QUE ENCOTNRAR NO FUTURO UMA SOLUÇAO MELHOR.
             ftp = FTP(self.host, user=self.username, passwd=self.password)
             local_filename = volume + "/" + str(uuid.uuid4());
             ftp.cwd('/')
             with open(local_filename, 'wb') as fp:
-                filename = self.directory + file.id + "/" + part["path"];
-                ftp.retrbinary(f"RETR {filename}", fp.write);
-                for i in range(100):
-                    time.sleep(1); # essa bosta é assincrona, e pode dar DOS no servidor FTP. Que merda do universo.
-                    if os.path.exists(local_filename):
-                        break;
+                filename = self.directory + file.id + "/" + os.path.basename(part["path"]);
+                ftp.retrbinary("RETR " + filename, fp.write);
                 return local_filename;
         except:
             traceback.print_exc();
@@ -66,16 +56,16 @@ class ConnectFtp(ConnectGeneric):
     def upload(self, file, path):
         try:
             if self.start():
-                file_remote = self.directory + file.id + "/" + path[path.rfind("/") + 1:]
+                file_remote = self.directory + file.id + "/" + os.path.basename(path)
                 if self.__criar_diretorio__( self.directory, file.id):
                     with open(path, "rb") as file:
-                        self.ftp.storbinary(f"STOR {file_remote}", file);
+                        self.ftp.storbinary("STOR " + file_remote, file);
                         return True;
         except:
             traceback.print_exc();
             raise;
         return False;
-    
+
     def __criar_diretorio__(self,  directory_parent, directory_create ):
         try:
             filelist = []

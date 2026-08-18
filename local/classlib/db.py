@@ -4,37 +4,40 @@ CURRENTDIR = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentfram
 sys.path.append( CURRENTDIR );
 sys.path.append( os.path.dirname( CURRENTDIR ) + "/api" );
 
-from socket_python_io import SocketPythonIO;
-
 class Db:
     def __init__(self):
         self.data = {};
-    
+
     def closeall(self, table):
         if self.data.get(table) != None:
-            for key in self.data[table]:
+            for key in list(self.data[table].keys()):
                 value = self.data[table][key];
                 value.close();
-    
+
     def list(self, table):
         retorno = "";
+        if self.data.get(table) == None:
+            return retorno;
         for key in self.data[table]:
             value = self.data[table][key];
             retorno += "[+] " + value.tolabel();
         return retorno;
 
     def delete(self, table, id):
-        self.data[table][id]
-    
+        if self.data.get(table) != None and id in self.data[table]:
+            del self.data[table][id];
+            return True;
+        return False;
+
     def append(self, table, id, js, replace=False):
         if self.data.get(table) == None:
             self.data[ table ] = {};
         self.data[table][id] = js;
-    
+
     def get(self, table, id):
         if self.data.get(table) == None:
             return None;
-        return self.data[table][id];
+        return self.data[table].get(id);
 
     def clear(self, table, id):
         if self.data.get(table) == None:

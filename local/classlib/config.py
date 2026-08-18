@@ -4,7 +4,9 @@ import os, json;
 class Config:
     def __init__(self, path):
         self.path = path;
-        self.__constructor__(self, json.load( open(path, 'r') ) );
+        with open(path, 'r') as f:
+            data = json.load(f);
+        self.__constructor__(self, data );
 
     def __constructor__(self, obj, data):
         for key in data.keys():

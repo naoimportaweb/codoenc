@@ -29,7 +29,7 @@ class ConnectDisk(ConnectGeneric):
     def download(self, file, part, volume):
         try:
             local_filename = volume + "/" + str(uuid.uuid4());
-            shutil.copy2( os.path.join( self.path, file.id, part["path"] ) , local_filename );
+            shutil.copy2( os.path.join( self.path, file.id, os.path.basename(part["path"]) ) , local_filename );
             return local_filename;
         except:
             traceback.print_exc();

@@ -1,4 +1,4 @@
-import os, uuid, sys, importlib, hashlib;
+import os, uuid, sys, importlib;
 import traceback, os, inspect, json;
 
 sys.path.append( os.environ["ROOT"] );
@@ -54,9 +54,8 @@ class WorkspaceService:
         return False;
     
     def createworkspace(self, data, db, volume, connection, address ):
-        #"path" : , "id" : , "url" , "token" 
-        data["password"] = data["password"] + hashlib.md5(data["password"].encode()).hexdigest();
-        w = Workspace(data["path"], data["password"][:32], id=data["id"]); 
+        #"path" : , "id" : , "url" , "token"
+        w = Workspace(data["path"], data["password"], id=data["id"]);
         if data["url"] != "":
             w.appendserver( {"id" : w.id, "type" : "http", "url" : data["url"], "token" : data["token"]} );
         db.append( "workspace", w.id, w, replace=True );
@@ -66,12 +65,14 @@ class WorkspaceService:
         w = db.get("workspace", data["id"]);
         if w == None:
             raise Exception("Não existe o workspace informado.");
-        return w.appendlocal( data["path"] ).tojson();
+        path = data["path"];
+        if not os.path.exists( os.path.expanduser(path) ):
+            raise Exception("O diretório informado não existe.");
+        return w.appendlocal( path ).tojson();
     
     def openworkspace(self, data, db, volume, connection, address ):
-        data["password"] = data["password"] + hashlib.md5(data["password"].encode()).hexdigest();
         if os.path.exists( data["path"]):
-            w = Workspace.fromjson(data["path"], data["password"][:32], volume);
+            w = Workspace.fromjson(data["path"], data["password"], volume);
             if w != None:
                 buffer = db.get( "workspace", w.id );
                 if buffer == None:
@@ -82,9 +83,8 @@ class WorkspaceService:
         return {};
 
     def saveworkspace(self, data, db, volume, connection, address ):
-        data["password"] = data["password"] + hashlib.md5(data["password"].encode()).hexdigest();
         w = db.get("workspace", data["id"]);
-        return w.save(data["password"][:32], volume);
+        return w.save(data["password"], volume);
     
     def clearworkspace(self, data, db, volume, connection, address ):
         w = db.get("workspace", data["id"]);
